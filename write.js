@@ -27,6 +27,8 @@ function init() {
         writingData = { projectId: activeProjectId, chapters: [] };
     }
 
+    takeSprintInbox(raw.projectId === activeProjectId || !Array.isArray(raw.chapters) || raw.chapters.length === 0);
+
     recountChapters();
     reconcileSyncLedger();
     renderAll();
@@ -44,6 +46,38 @@ function init() {
         }, true);
         list.addEventListener('beforeinput', onEditorBeforeInput, true);
     }
+}
+
+// ── Word Runner sprints waiting for this project ──────────────────────────────
+// When a sprint is added while this device holds a different project's
+// chapters, Word Runner leaves those alone and queues the sprint here
+// (wordrunner.js). Each queued sprint is added as a new chapter at the end of
+// its own project. An entry is only cleared once its chapter is safely in
+// this project's chapters, so a sprint can't be dropped on the way.
+function takeSprintInbox(canSaveHere) {
+    let inbox;
+    try { inbox = JSON.parse(localStorage.getItem('dpSprintInbox') || '[]'); } catch (e) { return; }
+    if (!Array.isArray(inbox) || !inbox.length) return;
+    const have = new Set(writingData.chapters.map(c => c.id));
+    let added = false;
+    inbox.forEach(item => {
+        if (!item || item.projectId !== activeProjectId || !item.chapter || !item.chapter.id) return;
+        if (have.has(item.chapter.id)) return;
+        writingData.chapters.push({ ...item.chapter, order: writingData.chapters.length });
+        have.add(item.chapter.id);
+        added = true;
+    });
+    // If this device's saved chapters belong to another project, don't write
+    // over them here (see init); the sprint shows now and is saved with the
+    // next edit or sync, and its inbox entry stays until then.
+    if (added && canSaveHere) saveMeta();
+    const saved = canSaveHere || !added;
+    const keep = inbox.filter(item => !(item && item.projectId === activeProjectId && saved
+                                        && item.chapter && have.has(item.chapter.id)));
+    try {
+        if (keep.length) localStorage.setItem('dpSprintInbox', JSON.stringify(keep));
+        else localStorage.removeItem('dpSprintInbox');
+    } catch (e) { /* leave the inbox as it was */ }
 }
 
 function saveMeta() {
