@@ -154,7 +154,7 @@ window.startSprint = function() {
     const box = sprintTextEl();
     box.value = '';
     box.readOnly = false;
-    sprintPastedChars = 0;
+    resetSprintStats();
     document.getElementById('sprintTargetDisplay').innerText = sprint.target.toLocaleString();
     document.getElementById('sprintWordCount').innerText = '0';
     document.getElementById('sprintBar').style.width = '0%';
@@ -333,70 +333,110 @@ window.closeWinOverlay  = function() { document.getElementById('wrWinOverlay').s
 window.closeFailOverlay = function() { document.getElementById('wrFailOverlay').style.display = 'none'; };
 
 // ── Add the sprint to WRITE ───────────────────────────────────────────────────
-// Always ADDS a new chapter at the end of the open project; nothing already
-// written is changed. The words then wait in WRITE like any new writing and
-// reach the tracker (XP, streak, leaderboard) at the next SYNC AND SAVE.
-//
-// This device keeps one project's chapters at a time. If the copy here
-// belongs to a different project, it is left untouched: the chapter goes to
-// a small inbox (and to the cloud when signed in), and WRITE adds it to the
-// right project the next time that project is opened.
+// The writer chooses: a new chapter at the end of the project (the default),
+// or the end of an existing chapter, after its last line. Nothing already
+// written is changed either way. The words then wait in WRITE like any new
+// writing and reach the tracker (XP, streak, leaderboard) at the next
+// SYNC AND SAVE.
 const SPRINT_INBOX_KEY = 'dpSprintInbox';
 
-window.addSprintToWrite = function() {
+function sprintHtml(text) {
+    return text.split('\n').map(line => {
+        const safe = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return safe ? `<p>${safe}</p>` : '<p><br></p>';
+    }).join('');
+}
+function sprintTitle() {
+    const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase();
+    return 'Sprint — ' + dateStr;
+}
+function sprintStatsFor(text) { return { ...sprintStats, words: countWords(text) }; }
+function escHtml(t) { return String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+// This project's chapters, for the chooser: this device's copy, or (signed
+// in, nothing on this device) the cloud's list. Titles only are used here.
+async function chaptersForChooser(projId) {
+    const here = window.DPChapterStore && window.DPChapterStore.readFor(projId);
+    let list = here ? here.chapters : null;
+    if ((!list || !list.length) && window.pullWritingFromCloud && localStorage.getItem('dpUserId')) {
+        try { list = await window.pullWritingFromCloud(projId); } catch (e) { list = null; }
+    }
+    return (list || []).filter(c => c && c.id).slice().sort((x, y) => (x.order || 0) - (y.order || 0));
+}
+
+window.addSprintToWrite = async function() {
     if (sprintSaved) return;
     const text = sprintTextEl().value.trim();
     if (!text) return;
-
     const dpData = JSON.parse(localStorage.getItem('draftPunkData') || '{}');
     const projId = dpData.activeProjectId;
     if (!projId) { alert('Open a project first, then add your sprint to WRITE.'); return; }
 
-    const now     = new Date();
-    const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase();
-    const htmlContent = text.split('\n').map(line => {
-        const safe = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        return safe ? `<p>${safe}</p>` : '<p><br></p>';
-    }).join('');
+    const chapters = await chaptersForChooser(projId);
+    if (!chapters.length) { addSprintAsNewChapter(projId, text); return; }
 
-    const wc = countWords(text);
+    closeWinOverlay(); closeFailOverlay();
+    const sel = document.getElementById('wrPlaceChapter');
+    sel.innerHTML = chapters.map(c => `<option value="${escHtml(c.id)}">${escHtml(c.title || 'Untitled chapter')}</option>`).join('');
+    sel.value = chapters[chapters.length - 1].id;
+    document.querySelector('input[name="wrPlace"][value="new"]').checked = true;
+    sel.disabled = true;
+    document.getElementById('wrPlaceOverlay').style.display = 'flex';
+};
+
+window.onPlaceChange = function() {
+    document.getElementById('wrPlaceChapter').disabled =
+        !document.querySelector('input[name="wrPlace"][value="end"]').checked;
+};
+window.closePlaceOverlay = function() { document.getElementById('wrPlaceOverlay').style.display = 'none'; };
+
+window.confirmPlace = function() {
+    const text = sprintTextEl().value.trim();
+    const projId = (JSON.parse(localStorage.getItem('draftPunkData') || '{}')).activeProjectId;
+    if (!text || !projId || sprintSaved) { closePlaceOverlay(); return; }
+    const toEnd = document.querySelector('input[name="wrPlace"][value="end"]').checked;
+    closePlaceOverlay();
+    if (!toEnd) { addSprintAsNewChapter(projId, text); return; }
+    const sel = document.getElementById('wrPlaceChapter');
+    queueSprintForChapterEnd(projId, sel.value, sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '', text);
+};
+
+function sprintAdded(msg) {
+    sprintSaved = true;
+    sprintTextEl().readOnly = true;
+    document.getElementById('wrWinMessage').innerText = msg;
+    document.getElementById('wrFailMessage').innerText = msg;
+    document.getElementById('wrAddToWriteBtn').style.display = 'none';
+    document.getElementById('wrFailAddBtn').style.display = 'none';
+    const note = document.getElementById('sprintSavedNote');
+    note.innerText = '✓ ' + msg;
+    note.classList.remove('hidden');
+    showAfterSprintButtons();
+}
+
+// New chapter at the end of the project. If this device's open copy is a
+// different project's, chapter-store.js sets that aside first: nothing is
+// written over.
+function addSprintAsNewChapter(projId, text) {
     const ch = {
         id:        'ch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        title:     'Sprint — ' + dateStr,
-        wordCount: wc,
-        content:   htmlContent,
+        title:     sprintTitle(),
+        wordCount: countWords(text),
+        content:   sprintHtml(text),
         updatedAt: Date.now()
     };
-
-    let raw = null;
-    try { raw = JSON.parse(localStorage.getItem('writingData') || 'null'); } catch (e) { raw = null; }
-    const hereIsThisProject = raw && raw.projectId === projId && Array.isArray(raw.chapters);
-    const hereIsEmpty       = !raw || !Array.isArray(raw.chapters) || raw.chapters.length === 0;
-
-    try {
-        if (hereIsThisProject || hereIsEmpty) {
-            const writingData = hereIsThisProject ? raw : { projectId: projId, chapters: [] };
-            ch.order = writingData.chapters.length;
-            writingData.chapters.push(ch);
-            localStorage.setItem('writingData', JSON.stringify(writingData));
-        } else {
-            ch.order = 9999;   // WRITE renumbers it to the end when it adds it
-            let inbox = [];
-            try { inbox = JSON.parse(localStorage.getItem(SPRINT_INBOX_KEY) || '[]'); } catch (e) { inbox = []; }
-            if (!Array.isArray(inbox)) inbox = [];
-            inbox.push({ projectId: projId, chapter: ch, addedAt: Date.now() });
-            localStorage.setItem(SPRINT_INBOX_KEY, JSON.stringify(inbox));
-        }
-    } catch (e) {
-        // Storage full or blocked: keep the words in the box so nothing is lost
-        console.error('Sprint not added to WRITE:', e);
-        alert("Draft Punk couldn't save this sprint on this device. Your words are still in the box: use COPY TEXT to keep them safe.");
+    const here = window.DPChapterStore.readFor(projId);
+    const writingData = here ? { ...here, projectId: projId, chapters: here.chapters.slice() } : { projectId: projId, chapters: [] };
+    ch.order = writingData.chapters.length;
+    writingData.chapters.push(ch);
+    const res = window.DPChapterStore.writeMain(writingData, localStorage,
+        () => { if (window.DPEvidence && window.DPEvidence.dropLocal) window.DPEvidence.dropLocal(); });
+    if (!res.ok) {
+        alert("Draft Punk couldn't save this sprint on this device (storage is full). Your words are still in the box: use COPY TEXT to keep them safe.");
         return;
     }
-
-    // Writing Record: sprint text was typed here, apart from anything pasted in
     if (window.DPEvidence) {
-        try { window.DPEvidence.recordNewChapter(ch.id, projId, text.replace(/\n/g, ''), 'sprint', sprintPastedChars); }
+        try { window.DPEvidence.recordSprint(ch.id, projId, '', sprintStatsFor(text), true); }
         catch (e) { console.warn('Writing Record:', e); }
     }
     // Push to cloud immediately — writingData is not in DATA_KEYS so the normal
@@ -405,19 +445,32 @@ window.addSprintToWrite = function() {
         window.pushWritingChapterToCloud({ ...ch, projectId: projId })
             .catch(e => console.warn('Sprint chapter cloud push failed:', e));
     }
+    sprintAdded(`${ch.wordCount.toLocaleString()} words added to WRITE as "${ch.title}". Press SYNC AND SAVE there to add them to your tracker.`);
+}
 
-    sprintSaved = true;
-    sprintTextEl().readOnly = true;
-    const msg = `${wc.toLocaleString()} words added to WRITE as "${ch.title}". Press SYNC AND SAVE there to add them to your tracker.`;
-    document.getElementById('wrWinMessage').innerText = msg;
-    document.getElementById('wrFailMessage').innerText = msg;
-    document.getElementById('wrAddToWriteBtn').style.display = 'none';
-    document.getElementById('wrFailAddBtn').style.display = 'none';
-    const note = document.getElementById('sprintSavedNote');
-    note.innerText = `✓ Added to WRITE as "${ch.title}".`;
-    note.classList.remove('hidden');
-    showAfterSprintButtons();
-};
+// End of an existing chapter: WRITE does the adding (write.js,
+// applySprintAppends), where the chapter's newest text is in hand and its
+// earlier text goes into version history first. So queue it and go there.
+function queueSprintForChapterEnd(projId, chapterId, chapterTitle, text) {
+    const entry = {
+        id: 'sp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        mode: 'append', projectId: projId, chapterId,
+        html: sprintHtml(text), fallbackTitle: sprintTitle(),
+        stats: sprintStatsFor(text), addedAt: Date.now()
+    };
+    try {
+        let inbox = [];
+        try { inbox = JSON.parse(localStorage.getItem(SPRINT_INBOX_KEY) || '[]'); } catch (e) { inbox = []; }
+        if (!Array.isArray(inbox)) inbox = [];
+        inbox.push(entry);
+        localStorage.setItem(SPRINT_INBOX_KEY, JSON.stringify(inbox));
+    } catch (e) {
+        alert("Draft Punk couldn't save this sprint on this device (storage is full). Your words are still in the box: use COPY TEXT to keep them safe.");
+        return;
+    }
+    sprintAdded(`${countWords(text).toLocaleString()} words going to the end of "${chapterTitle}".`);
+    location.href = 'write.html';
+}
 
 function updateWRUI() {
     if (window.updateSidebar) window.updateSidebar();
@@ -434,10 +487,35 @@ function updateWRUI() {
 
 window.onload = function() { updateWRUI(); };
 
-// ── Writing Record: count text pasted into the sprint box ─────────────────────
-let sprintPastedChars = 0;
+// ── Writing Record: measure the sprint box as it's written ───────────────────
+// Characters typed, pasted and deleted, each paste (time and size, never
+// the text), and the minutes with writing in them. Line breaks aren't
+// counted, matching how chapters are measured in WRITE.
+let sprintStats = null, sprintLastLen = 0, sprintPendingPaste = null;
+function boxLen() { return sprintTextEl().value.replace(/\n/g, '').length; }
+function resetSprintStats() {
+    sprintStats = { typed: 0, pasted: 0, deleted: 0, pastes: [], minutes: [] };
+    sprintLastLen = 0;
+    sprintPendingPaste = null;
+}
+resetSprintStats();
 document.addEventListener('paste', function(e) {
     if (!e.target || e.target.id !== 'sprintText') return;
     const t = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
-    sprintPastedChars += t.replace(/\n/g, '').length;
+    sprintPendingPaste = { c: t.replace(/\n/g, '').length, w: countWords(t) };
+}, true);
+document.addEventListener('input', function(e) {
+    if (!e.target || e.target.id !== 'sprintText' || e.target.readOnly) return;
+    const now = Date.now(), len = boxLen(), delta = len - sprintLastLen;
+    sprintLastLen = len;
+    const p = sprintPendingPaste; sprintPendingPaste = null;
+    const inserted = p ? p.c : Math.max(delta, 0);
+    const removed  = Math.max(0, inserted - delta);
+    if (inserted > 0) {
+        if (p) { sprintStats.pasted += inserted; sprintStats.pastes.push({ t: now, c: inserted, w: p.w }); }
+        else sprintStats.typed += inserted;
+    }
+    if (removed > 0) sprintStats.deleted += removed;
+    const m = Math.floor(now / 60000);
+    if (sprintStats.minutes[sprintStats.minutes.length - 1] !== m) sprintStats.minutes.push(m);
 }, true);
