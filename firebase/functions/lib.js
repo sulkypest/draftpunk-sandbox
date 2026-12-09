@@ -106,7 +106,7 @@ function reminderDecision(settings, draftPunkData, now = new Date(), dpStreak = 
 const LOST_STREAK_MIN = 3;
 // Wording: Ross's own copy. Change only with his say-so.
 const LOST_STREAK_MESSAGE = {
-    title: 'Achievement unlocked! Fingerless fandango!',
+    title: 'ACHIEVEMENT UNLOCKED! FINGERLESS FANDANGO!',
     body: 'You have failed to muster even the bare minimum of words and we can only assume your fingers have fallen off or you lack the will!\n\nYour reward - this message and a healthy dose of frustration delivered to your waiting characters.'
 };
 
