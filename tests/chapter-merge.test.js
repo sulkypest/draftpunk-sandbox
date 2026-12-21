@@ -104,3 +104,10 @@ test('bad input is handled', () => {
     assert.deepStrictEqual(merge(null, undefined).chapters, []);
     assert.deepStrictEqual(merge([null, {}], [null]).chapters, []);
 });
+
+test('an old copy of the app saving one chapter\'s old position cannot jumble the book', () => {
+    const at = (id, order, orderAt, u) => ({ ...ch(id, u || 1, id, order), orderAt });
+    const local = [at('d', 0, 50), at('a', 1, 50), at('b', 2, 50)];
+    const cloud = [at('d', 2, 50, 9), at('a', 1, 50), at('b', 2, 50), at('new', 3, 50)];
+    assert.deepStrictEqual(merge(local, cloud).chapters.map(c => c.id), ['d', 'a', 'b', 'new']);
+});

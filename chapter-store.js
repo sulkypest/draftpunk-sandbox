@@ -95,7 +95,10 @@
         const l = (Array.isArray(local) ? local : []).filter(c => c && c.id), c = sortByOrder(cloud);
         const ls = stampOf(l), cs = stampOf(c);
         const inL = new Set(l.map(x => x.id)), inC = new Set(c.map(x => x.id));
-        const useLocal = ls > cs || (ls === cs && !cs && l.some(x => inC.has(x.id)));
+        // Same time on both but different positions: an older copy of the app
+        // (a tab left open) saved one chapter's old position to the cloud.
+        // This device's order is the one that was arranged, so it stands.
+        const useLocal = ls > cs || (ls === cs && l.some(x => inC.has(x.id)));
         const base = (useLocal ? l : c).map(x => x.id), extra = (useLocal ? c : l).map(x => x.id);
         const inBase = new Set(base), out = base.slice();
         extra.forEach((id, i) => {
