@@ -22,6 +22,16 @@
         getIdToken: async () => 'sandbox-token',
         getIdTokenResult: async () => ({ claims: { admin: localStorage.getItem('dpSandboxAdmin') !== '0' } }) };
     window.__mockUser = ME;
+    // A new writer's project is new too: match its start date to the account's
+    window.__sbxDates = () => {
+        const at = Date.parse(ME.metadata.creationTime) + 3600000;
+        const fix = d => { Object.values((d && d.projects) || {}).forEach(p => { if (!p.sbxOwnDate && !(p.createdAt > Date.parse('2026-12-01') && p.createdAt < Date.parse('2026-12-25'))) p.createdAt = at; }); return d; };
+        try {
+            const d = localStorage.getItem('draftPunkData'); if (d) store('draftPunkData', JSON.stringify(fix(JSON.parse(d))));
+            const b = JSON.parse(localStorage.getItem('dpSyncBase') || 'null'); if (b && b.data) { fix(b.data.draftPunkData); store('dpSyncBase', JSON.stringify(b)); }
+            const db = JSON.parse(localStorage.getItem(DB_KEY) || '{}'); Object.keys(db).forEach(k => { if (k.startsWith('users/' + ME.uid)) fix(db[k].draftPunkData); }); if (Object.keys(db).length) store(DB_KEY, JSON.stringify(db));
+        } catch (e) { console.warn('Sandbox dates:', e); }
+    };
 
     // ── Pretend database ───────────────────────────────────────────────────────
     const load = () => { try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); } catch (e) { return {}; } };
@@ -157,7 +167,12 @@
         store(SEED_KEY, SEED_VERSION);
     }
 
-    if (localStorage.getItem(SEED_KEY) !== SEED_VERSION) seed();
+    if (localStorage.getItem(SEED_KEY) !== SEED_VERSION) {
+        const nwFirst = localStorage.getItem('dpSandboxNewAccount');   // first visit: keep the kind of writer asked for
+        seed();
+        if (nwFirst) store('dpSandboxNewAccount', nwFirst);
+    }
+    window.__sbxDates();
     // The sandbox test account is the admin (mock data only). To see the
     // non-admin view, set localStorage dpSandboxAdmin = '0'.
 

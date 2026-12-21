@@ -903,7 +903,7 @@ window.closeProjectSwitcher = function() {
 // Show setup form for creating a new project (without losing current)
 // More than one project is "coming soon" for new writers. Only the NEW PROJECT
 // button checks this: existing projects, switching, syncing, RESTORE and a
-// writer's first project never do. Accounts made before the limit are exempt
+// writer's first project never do. Anyone using the app before the limit is exempt
 // (window.dpProjectLimitApplies, sync.js). If that can't be worked out, e.g.
 // offline, the writer is let through.
 function projectLimitReached() {

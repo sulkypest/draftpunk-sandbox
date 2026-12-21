@@ -1849,15 +1849,15 @@ async function showAccountOverlay() {
 window.showAccountOverlay = showAccountOverlay;
 
 // ── One-project limit for new writers ─────────────────────────────────────────
-// Accounts created before this moment can add projects as they always could.
-// Set it to the time the limit goes live. Display only: nothing is removed.
-const PROJECT_LIMIT_FROM = Date.parse('2026-12-22T00:00:00Z');
+// Anyone already using Draft Punk at this moment can add projects as they
+// always could: an account made before it, or (with or without an account) a
+// project started before it. Nothing of anyone's is ever removed by the limit.
+// When in doubt (no dates, slow or offline sign-in) the writer isn't limited.
+const PROJECT_LIMIT_FROM = Date.parse('2026-12-21T18:43:00Z');
 window.dpProjectLimitApplies = function() {
-    if (currentUser) {
-        const made = Date.parse(currentUser.metadata && currentUser.metadata.creationTime);
-        return made >= PROJECT_LIMIT_FROM;          // unknown date: not limited
-    }
-    // Signed in before on this device but not confirmed yet (slow or offline): not limited
+    const projects = Object.values(((readLocalData().draftPunkData) || {}).projects || {});
+    if (projects.some(p => p && !(Number(p.createdAt) >= PROJECT_LIMIT_FROM))) return false;
+    if (currentUser) return Date.parse(currentUser.metadata && currentUser.metadata.creationTime) >= PROJECT_LIMIT_FROM;
     return !localStorage.getItem('dpUserId');
 };
 
