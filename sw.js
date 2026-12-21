@@ -1,4 +1,4 @@
-const CACHE = 'draftpunk-sandbox-v169';
+const CACHE = 'draftpunk-sandbox-v170';
 
 const PRECACHE = [
     './',
