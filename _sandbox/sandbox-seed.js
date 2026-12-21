@@ -164,7 +164,9 @@
 
     window.dpSandboxReset = function () {
         if (!confirm('Reset the sandbox? Everything typed here is replaced with fresh test data.')) return;
+        const nwKeep = localStorage.getItem('dpSandboxNewAccount');
         seed();
+        if (nwKeep) store('dpSandboxNewAccount', nwKeep);   // stay the same kind of writer
         location.href = 'write.html';
     };
 
@@ -238,7 +240,8 @@
         b.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:100000;background:#ffd400;color:#000;font:700 10px/1.3 "Courier New",monospace;letter-spacing:1px;padding:5px 7px;border:1px solid #000;opacity:.92;max-width:min(92vw,420px);';
         const bs = 'display:block;width:100%;margin-top:5px;font:700 10px \'Courier New\',monospace;background:#000;color:#ffd400;border:0;padding:6px;text-align:left;cursor:pointer;';
         const failing = localStorage.getItem('dpSandboxFailWriting') === '1';
-        b.innerHTML = '<span id="dpSbxLabel" style="cursor:pointer;">SANDBOX' + (failing ? ' · CLOUD SAVES FAILING' : '') + '</span>' +
+        const isNew = localStorage.getItem('dpSandboxNewAccount') === '1';
+        b.innerHTML = '<span id="dpSbxLabel" style="cursor:pointer;">SANDBOX · ' + (isNew ? 'NEW WRITER' : 'EXISTING WRITER') + (failing ? ' · CLOUD SAVES FAILING' : '') + '</span>' +
             '<div id="dpSbxTools" style="display:none;">' +
             `<button type="button" data-t="fail" style="${bs}">${failing ? 'CLOUD SAVES: FAILING (TAP TO FIX)' : 'CLOUD SAVES: WORKING (TAP TO BREAK)'}</button>` +
             `<button type="button" data-t="other" style="${bs}">ANOTHER DEVICE EDITS CHAPTER 3</button>` +
@@ -246,6 +249,7 @@
             `<button type="button" data-t="editnote" style="${bs}">ANOTHER DEVICE EDITS NOTE 1</button>` +
             `<button type="button" data-t="profile" style="${bs}">CHECK MY PUBLIC PROFILE</button>` +
             `<button type="button" data-t="day" style="${bs}">PRETEND A DAY HAS PASSED</button>` +
+            `<button type="button" data-t="newwriter" style="${bs}">SWITCH TO ${isNew ? 'EXISTING' : 'NEW'} WRITER</button>` +
             `<button type="button" data-t="landing" style="${bs}">SHOW SIGNED-OUT PAGE</button>` +
             `<button type="button" data-t="reset" style="${bs}">RESET TEST DATA</button>` +
             '<div id="dpSbxOut" style="margin-top:5px;font-weight:400;letter-spacing:0;"></div></div>';
@@ -253,10 +257,11 @@
         b.querySelector('#dpSbxLabel').addEventListener('click', () => { tools.style.display = tools.style.display === 'none' ? '' : 'none'; });
         tools.addEventListener('click', async e => {
             const t = e.target.dataset && e.target.dataset.t; if (!t) return;
+            if (t === 'newwriter') { location.href = 'index.html?dashboard&newwriter=' + (localStorage.getItem('dpSandboxNewAccount') === '1' ? '0' : '1'); return; }
             if (t === 'reset') return window.dpSandboxReset();
             if (t === 'landing') { location.href = 'index.html?dashboard#dpShowLanding'; if (/index\.html/.test(location.pathname)) location.reload(); return; }
             if (t === 'fail') { const label = window.dpSandboxTools.toggleFail(); e.target.textContent = label.includes('FAILING') ? 'CLOUD SAVES: FAILING (TAP TO FIX)' : 'CLOUD SAVES: WORKING (TAP TO BREAK)';
-                b.querySelector('#dpSbxLabel').textContent = 'SANDBOX' + (label.includes('FAILING') ? ' · CLOUD SAVES FAILING' : ''); out.textContent = label; return; }
+                b.querySelector('#dpSbxLabel').textContent = 'SANDBOX · ' + (localStorage.getItem('dpSandboxNewAccount') === '1' ? 'NEW WRITER' : 'EXISTING WRITER') + (label.includes('FAILING') ? ' · CLOUD SAVES FAILING' : ''); out.textContent = label; return; }
             out.textContent = '…';
             const T = window.dpSandboxTools;
             out.textContent = await ({ other: T.otherDevice, note: T.otherDeviceNote, editnote: T.otherDeviceEditFirst, day: T.dayPassed, profile: T.profile }[t])();
