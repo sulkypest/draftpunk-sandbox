@@ -1861,6 +1861,136 @@ window.dpProjectLimitApplies = function() {
     return !localStorage.getItem('dpUserId');
 };
 
+// ── Start over: erase one project (start-over.js) ─────────────────────────────
+// Combine with the cloud first, so the backup and the erase both see everything.
+window.dpSyncBeforeErase = async function() {
+    if (_suspended) throw new Error('Account suspended');
+    if (currentUser) await syncNow(currentUser);
+    else if (localStorage.getItem('dpUserId')) throw new Error('Not signed in yet');
+};
+// Only documents whose projectId is exactly `pid` are ever removed. Order:
+// find everything → cloud copies → cloud project record (read back to check)
+// → this device. This device's copy is left alone unless the cloud has gone.
+window.dpEraseProject = async function(pid) {
+    if (!pid) throw new Error('No project');
+    // Never for accounts made before the one-project limit: nothing of theirs is removed
+    if (!window.dpProjectLimitApplies()) throw new Error('Not available for this account');
+    await window.dpSyncBeforeErase();
+    const byProject = ['notesData', 'beatNotesData', 'charactersData'];
+    const chapterIds = new Set();
+    const mine = i => Array.isArray(i.path) && i.path.includes(pid);       // a recovered copy from this project
+    const user = currentUser;
+    if (user) {
+        // 1. Find everything. Any failure here stops before anything is removed.
+        const uid = user.uid, refs = [], rewrites = [], links = new Set();
+        const chapters = (await getDocs(collection(db, 'users', uid, 'writing'))).docs;
+        const evidence = (await getDocs(collection(db, 'users', uid, 'evidence'))).docs;
+        const priv     = (await getDocs(collection(db, 'users', uid, 'private'))).docs;
+        const shared   = (await getDocs(query(collection(db, 'shares'), where('ownerId', '==', uid)))).docs;
+        const index = priv.find(d => d.id === 'versionIndex');
+        const own = new Set(chapters.filter(d => d.data().projectId === pid).map(d => d.id));
+        const maybe = new Set([...own, ...((index && index.data().chapterIds) || [])]);   // includes deleted chapters
+        for (const cid of maybe) {
+            (await getDocs(collection(db, 'users', uid, 'writing', cid, 'versions'))).docs.forEach(d => {
+                const vp = d.data().projectId;
+                if (vp === pid || (!vp && own.has(cid))) refs.push(d.ref);
+            });
+        }
+        shared.filter(d => d.data().projectId === pid).forEach(d => refs.push(d.ref));
+        evidence.filter(d => d.data().projectId === pid).forEach(d => refs.push(d.ref));
+        const localLink = localStorage.getItem('dpRecordShare_' + pid);
+        if (localLink) links.add(localLink);
+        const list = evidence.find(d => d.id === '_shares');
+        for (const id of ((list && list.data().ids) || [])) {
+            const o = await getDoc(doc(db, 'recordOwners', id));
+            if (o.exists() && o.data().projectId === pid) links.add(id);
+        }
+        priv.filter(d => d.id.startsWith('recovery-')).forEach(d => {
+            const items = d.data().items || [], keep = items.filter(i => !mine(i));
+            if (!keep.length && items.length) refs.push(d.ref);
+            else if (keep.length < items.length) rewrites.push([d.ref, { ...d.data(), items: keep }]);
+        });
+        own.forEach(id => { chapterIds.add(id); refs.push(doc(db, 'users', uid, 'writing', id)); });   // chapters last
+
+        // 2. Remove the cloud copies
+        for (const id of links) {
+            await removeShareLink(id);
+            await setDoc(doc(db, 'users', uid, 'evidence', '_shares'), { ids: arrayRemove(id) }, { merge: true });
+        }
+        for (const [ref, value] of rewrites) await setDoc(ref, value);
+        await deleteInBatches(refs);
+
+        // 3. The project record. Saves are merged into the stored record, so
+        //    each entry has to be removed by name.
+        const stamp = Date.now(), record = doc(db, 'users', uid, 'private', 'data');
+        const gone = { updatedAt: stamp, draftPunkData: { projects: { [pid]: deleteField() }, activeProjectId: null } };
+        byProject.forEach(k => { gone[k] = { [pid]: deleteField() }; });
+        await setDoc(record, gone, { merge: true });
+        const check = (await getDoc(record)).data() || {};
+        if (((check.draftPunkData || {}).projects || {})[pid] || byProject.some(k => (check[k] || {})[pid])) throw new Error('Project record still in the cloud');
+        eraseLocal(stamp);
+    } else {
+        eraseLocal(null);
+    }
+    if (window.DPChapterStore) { const l = window.DPChapterStore.readFor(pid); ((l && l.chapters) || []).forEach(c => chapterIds.add(c.id)); }
+    eraseLocalWriting();
+    await eraseLocalVersions();
+    if (user) await writeCloud(user, readLocalData(), parseInt(localStorage.getItem('dpLastUpdated')) || Date.now()).catch(e => console.warn('Leaderboard refresh after starting over:', e));
+
+    // 4. This device
+    function eraseLocal(stamp) {
+        clearTimeout(syncTimeout); syncTimeout = null;
+        const data = readLocalData();
+        const dp = data.draftPunkData;
+        if (dp && dp.projects) {
+            delete dp.projects[pid];
+            if (dp.activeProjectId === pid) dp.activeProjectId = Object.keys(dp.projects)[0] || null;
+        }
+        byProject.forEach(k => { if (data[k]) delete data[k][pid]; });
+        ['draftPunkData', ...byProject].forEach(k => { if (data[k]) { const v = JSON.stringify(data[k]); _setItem(k, v); pageSeen[k] = v; } });
+        if (stamp) { _setItem('dpLastUpdated', String(stamp)); writeBase(user.uid, stamp, data); }
+    }
+    function eraseLocalWriting() {
+        const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+        const open = read('writingData');
+        if (open && open.projectId === pid) localStorage.removeItem('writingData');
+        localStorage.removeItem('writingDataFor_' + pid);
+        localStorage.removeItem('dpRecordShare_' + pid);
+        const ev = read('writingEvidence');
+        if (ev && ev.chapters) {
+            Object.keys(ev.chapters).forEach(id => { if (ev.chapters[id].projectId === pid) delete ev.chapters[id]; });
+            _setItem('writingEvidence', JSON.stringify(ev));
+        }
+        const seen = read('dpDashSeen');
+        if (seen && seen[pid] !== undefined) { delete seen[pid]; _setItem('dpDashSeen', JSON.stringify(seen)); }
+        const inbox = read('dpSprintInbox');
+        if (Array.isArray(inbox)) _setItem('dpSprintInbox', JSON.stringify(inbox.filter(i => !(i && i.projectId === pid))));
+        const rec = read('dpRecovered');
+        if (Array.isArray(rec)) _setItem('dpRecovered', JSON.stringify(rec.map(e => ({ ...e, items: (e.items || []).filter(i => !mine(i)) })).filter(e => e.items.length)));
+    }
+    function eraseLocalVersions() {
+        return new Promise(done => {
+            let req;
+            try { req = indexedDB.open('draftpunk-versions'); } catch (e) { return done(); }
+            // No version store on this device: don't create an empty one
+            req.onupgradeneeded = () => req.transaction.abort();
+            req.onerror = req.onblocked = () => done();
+            req.onsuccess = () => {
+                const idb = req.result;
+                try {
+                    const tx = idb.transaction('versions', 'readwrite');
+                    tx.oncomplete = tx.onerror = tx.onabort = () => { idb.close(); done(); };
+                    tx.objectStore('versions').openCursor().onsuccess = e => {
+                        const c = e.target.result; if (!c) return;
+                        if (c.value.projectId === pid || (!c.value.projectId && chapterIds.has(c.value.chapterId))) c.delete();
+                        c.continue();
+                    };
+                } catch (e) { idb.close(); done(); }
+            };
+        });
+    }
+};
+
 // ── Nav UI ────────────────────────────────────────────────────────────────────
 function updateNavUI(user) {
     const signInEl   = document.getElementById('navSignIn');

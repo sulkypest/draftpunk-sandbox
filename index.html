@@ -287,7 +287,6 @@
             <label class="field"><span class="field-label">DEADLINE <i>(OPTIONAL)</i></span>
             <input type="date" id="deadlineIn"></label>
             <button onclick="start()">START</button>
-            <button id="setupCancel" class="btn-secondary" onclick="location.href='index.html?dashboard'" style="display:none;">CANCEL, KEEP MY CURRENT BOOK OPEN</button>
         </div>
         <button class="install-btn hidden" onclick="installApp()" style="margin-top:14px;">+ ADD TO HOME SCREEN</button>
     </div>
@@ -463,6 +462,7 @@
                     <button onclick="saveProjectSettings()" style="flex:1;">SAVE</button>
                     <button class="btn-secondary" onclick="closeProjectSettings()" style="flex:1;">CANCEL</button>
                 </div>
+                <button type="button" id="startOverLink" onclick="openStartOver()" style="display:none;background:none;border:none;color:var(--text);padding:16px 0 0;font-size:0.875rem;letter-spacing:0;text-transform:none;text-decoration:underline;">Delete this book and start over</button>
             </div>
         </div>
     </div>
@@ -482,22 +482,28 @@
             <p style="font-size:1rem;line-height:1.6;margin:0 0 20px;">Draft Punk is free for one project, with everything the app does. Adding more projects isn’t available yet.</p>
             <button id="projectLimitOk" onclick="backToMyProject()" style="width:100%;">BACK TO MY PROJECT</button>
             <button id="projectLimitSignIn" class="btn-secondary" onclick="closeProjectLimit(); dpOpenSignIn()" style="width:100%;margin-top:8px;">ALREADY HAVE AN ACCOUNT? SIGN IN</button>
-            <p style="font-size:0.875rem;line-height:1.6;margin:20px 0 0;">Finished with this book? <button type="button" onclick="openStartOver()" style="background:none;border:none;color:var(--text);padding:8px 0;width:auto;font-size:inherit;letter-spacing:0;text-transform:none;text-decoration:underline;">Start over with a new one</button></p>
         </div>
     </div>
 
     <div id="startOverOverlay" class="overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="soTitle">
         <div class="congrats-box" style="max-width:460px;width:92%;max-height:88vh;overflow-y:auto;text-align:left;">
-            <h2 id="soTitle" tabindex="-1" style="outline:none;color:var(--neon);margin:0 0 16px;">START OVER WITH A NEW BOOK?</h2>
-            <p style="line-height:1.6;margin:0 0 12px;"><b id="soName"></b> (<span id="soWords"></span> words) will be set aside. <b>Nothing is deleted.</b> <span id="soWhere"></span></p>
-            <p style="line-height:1.6;margin:0 0 12px;">You won’t be able to write in it while it’s set aside. You can bring it back from PROJECTS, which sets the new book aside instead.</p>
-            <p style="line-height:1.6;margin:0 0 20px;">The new book starts from zero: words, level, bosses and buddies. Your daily streak carries on.</p>
+            <h2 id="soTitle" tabindex="-1" style="outline:none;margin:0 0 16px;">DELETE THIS BOOK AND START OVER?</h2>
+            <p style="line-height:1.6;margin:0 0 12px;"><b id="soName"></b> will be deleted from Draft Punk for good. <b>You can’t undo this, and you can’t bring the book back.</b></p>
+            <p style="line-height:1.6;margin:0 0 8px;">You will lose:</p>
+            <ul style="line-height:1.6;margin:0 0 12px;padding-left:20px;">
+                <li>every chapter, and its history</li>
+                <li>notes, beats and characters</li>
+                <li>the Writing Record, any links to it, and chapters you’ve shared</li>
+                <li><span id="soFigures"></span></li>
+            </ul>
+            <p style="line-height:1.6;margin:0 0 20px;">Only your daily streak carries on. The backup is a file for your own records. For a copy you can read, use <a href="write.html" style="color:var(--text);">Export story on the Write page</a> first.</p>
             <button id="soBackup" onclick="startOverBackup()" style="width:100%;">1. DOWNLOAD A BACKUP</button>
             <p id="soStatus" role="status" style="line-height:1.5;margin:8px 0 16px;font-size:0.875rem;"></p>
-            <label class="field" for="soConfirm" style="display:block;margin-bottom:8px;">2. TYPE START OVER TO CONFIRM</label>
+            <label for="soConfirm" style="display:block;margin-bottom:8px;line-height:1.5;">2. Type the book’s title to confirm: <b id="soName2"></b></label>
             <input type="text" id="soConfirm" autocomplete="off" oninput="startOverRefresh()" style="width:100%;box-sizing:border-box;margin-bottom:16px;">
-            <button id="soGo" onclick="startOverContinue()" style="width:100%;">3. SET UP MY NEW BOOK</button>
-            <button id="soCancel" class="btn-secondary" onclick="closeStartOver()" style="width:100%;margin-top:8px;">CANCEL</button>
+            <button id="soGo" onclick="startOverErase()" style="width:100%;background:var(--signal-red);color:#ffffff;">3. DELETE THIS BOOK FOR GOOD</button>
+            <p id="soError" role="alert" style="line-height:1.5;margin:8px 0 0;font-size:0.875rem;"></p>
+            <button id="soCancel" class="btn-secondary" onclick="closeStartOver()" style="width:100%;margin-top:8px;">KEEP MY BOOK</button>
         </div>
     </div>
 
@@ -555,11 +561,11 @@
     <script src="chapter-store.js?v=20261208a"></script>
     <script src="backup.js?v=20261221c"></script>
     <script src="fx.js?v=20261123l"></script>
-    <script src="script.js?v=20261221d"></script>
-    <script src="start-over.js?v=20261221c"></script>
+    <script src="script.js?v=20261221e"></script>
+    <script src="start-over.js?v=20261221e"></script>
     <script src="data-merge.js?v=20261123l"></script>
     <script src="tips.js?v=20261127a"></script>
-    <script type="module" src="sync.js?v=20261221b"></script>
+    <script type="module" src="sync.js?v=20261221f"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js');

@@ -180,7 +180,7 @@ window.start = function() {
     // project gets the coming-soon message. Someone with no open project is
     // never stopped, so nobody can be left without one.
     const open = activeId && dpData.projects && dpData.projects[activeId];
-    if (!window._startOverFrom && open && open.active && projectLimitReached()) { showProjectLimit(); return; }
+    if (open && open.active && projectLimitReached()) { showProjectLimit(); return; }
     const id = makeProjectId();
     const project = emptyProject({
         title:    document.getElementById('titleIn').value    || 'PROJECT',
@@ -189,8 +189,6 @@ window.start = function() {
         genre:    document.getElementById('genreIn').value,
         logs:     [{ date: new Date().toLocaleDateString(), total: 0 }]
     });
-    // Starting over: the old book is set aside in the same save (start-over.js)
-    if (window._startOverFrom) { window.finishStartOver(id, project); return; }
     if (!dpData.projects) dpData.projects = {};
     dpData.projects[id] = project;
     dpData.activeProjectId = id;
@@ -859,6 +857,7 @@ window.closeBuddyZoom = function() { document.getElementById('buddyZoomOverlay')
 
 // ── Project settings (edit current) ──────────────────────────────────────────
 window.showProjectSettings = function() {
+    document.getElementById('startOverLink').style.display = window.dpProjectLimitApplies && window.dpProjectLimitApplies() ? '' : 'none';
     document.getElementById('editTitle').value    = state.title;
     document.getElementById('editGenre').value    = state.genre;
     document.getElementById('editGoal').value     = state.goal;
@@ -892,11 +891,10 @@ window.showProjectSwitcher = function() {
                          border:1px solid ${isActive ? 'var(--neon)' : 'var(--border)'};box-sizing:border-box;">
                 <div style="flex:1;min-width:0;">
                     <div style="font-weight:900;font-size:0.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.title || 'UNTITLED'}</div>
-                    <div style="font-size:0.75rem;color:var(--text-dim);">${(p.total || 0).toLocaleString()} / ${(p.goal || 0).toLocaleString()} WORDS${p.archivedAt && !isActive ? ' · SET ASIDE' : ''}</div>
+                    <div style="font-size:0.75rem;color:var(--text-dim);">${(p.total || 0).toLocaleString()} / ${(p.goal || 0).toLocaleString()} WORDS</div>
                 </div>
                 ${isActive
                     ? '<span style="font-size:0.75rem;color:var(--neon);white-space:nowrap;">ACTIVE</span>'
-                    : p.archivedAt ? `<button onclick="bringBackProject('${id}')" style="font-size:0.75rem;padding:5px 9px;white-space:nowrap;">BRING BACK</button>`
                     : `<button onclick="switchProject('${id}')" style="font-size:0.75rem;padding:5px 9px;white-space:nowrap;">SWITCH</button>
                        <button class="btn-secondary" onclick="deleteProject('${id}')" style="font-size:0.75rem;padding:5px 9px;white-space:nowrap;">✕</button>`
                 }
