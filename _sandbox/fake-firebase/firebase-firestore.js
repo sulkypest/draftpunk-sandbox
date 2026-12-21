@@ -19,7 +19,7 @@ export async function setDoc(ref, data, opts) {
 export async function getDoc(ref) { const d = await window.__dbGet(ref.path); return { id: ref.id, exists: () => d != null, data: () => d }; }
 export async function deleteDoc(ref) { await window.__dbDel(ref.path); }
 export async function getDocs(c) { let list = (await window.__dbList(c.path)).filter(([id, d]) => matches(d, c.filters)); if (c.order) { const [f, dir] = c.order, m = dir === 'desc' ? -1 : 1; list.sort((a, b) => ((a[1][f] ?? 0) > (b[1][f] ?? 0) ? 1 : (a[1][f] ?? 0) < (b[1][f] ?? 0) ? -1 : 0) * m); } if (c.lim) list = list.slice(0, c.lim); return { docs: list.map(([id, d]) => ({ id, data: () => d, ref: { path: c.path + '/' + id } })), empty: !list.length, size: list.length }; }
-export function writeBatch() { const ops = []; return { set: (r, d, o) => ops.push(() => setDoc(r, d, o)), delete: r => ops.push(() => deleteDoc(r)), update: (r, d) => ops.push(() => setDoc(r, d, { merge: true })), commit: async () => { for (const op of ops) await op(); } }; }
+export function writeBatch() { const ops = []; return { set: (r, d, o) => ops.push(() => setDoc(r, d, o)), delete: r => ops.push(() => deleteDoc(r)), update: (r, d) => ops.push(async () => { if (await window.__dbGet(r.path) == null) throw new Error('not-found (as the real database does)'); await setDoc(r, d, { merge: true }); }), commit: async () => { for (const op of ops) await op(); } }; }
 
 export function onSnapshot(q, next, error) {
     let last = null, stopped = false;

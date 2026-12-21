@@ -1873,8 +1873,11 @@ window.dpSyncBeforeErase = async function() {
 // → this device. This device's copy is left alone unless the cloud has gone.
 window.dpEraseProject = async function(pid) {
     if (!pid) throw new Error('No project');
-    // Never for accounts made before the one-project limit: nothing of theirs is removed
-    if (!window.dpProjectLimitApplies()) throw new Error('Not available for this account');
+    // Giving up the OPEN book (Start over) is only for writers with the
+    // one-project limit. Everyone else can only delete a project that isn't
+    // open, with ✕ in PROJECTS. Nothing is ever removed without being asked.
+    const isOpen = ((readLocalData().draftPunkData) || {}).activeProjectId === pid;
+    if (isOpen && !window.dpProjectLimitApplies()) throw new Error('Not available for this account');
     await window.dpSyncBeforeErase();
     const byProject = ['notesData', 'beatNotesData', 'charactersData'];
     const chapterIds = new Set();
@@ -1923,11 +1926,17 @@ window.dpEraseProject = async function(pid) {
         // 3. The project record. Saves are merged into the stored record, so
         //    each entry has to be removed by name.
         const stamp = Date.now(), record = doc(db, 'users', uid, 'private', 'data');
-        const gone = { updatedAt: stamp, draftPunkData: { projects: { [pid]: deleteField() }, activeProjectId: null } };
+        const gone = { updatedAt: stamp, draftPunkData: { projects: { [pid]: deleteField() }, ...(isOpen ? { activeProjectId: null } : {}) } };
         byProject.forEach(k => { gone[k] = { [pid]: deleteField() }; });
         await setDoc(record, gone, { merge: true });
         const check = (await getDoc(record)).data() || {};
         if (((check.draftPunkData || {}).projects || {})[pid] || byProject.some(k => (check[k] || {})[pid])) throw new Error('Project record still in the cloud');
+        // Accounts from before Nov 2026 may still have an old copy in their profile
+        const profile = doc(db, 'users', uid), prof = (await getDoc(profile)).data() || {}, old = {};
+        if (((prof.draftPunkData || {}).projects || {})[pid]) old.draftPunkData = { projects: { [pid]: deleteField() } };
+        if ((prof.draftPunkData || {}).activeProjectId === pid) old.draftPunkData = { ...old.draftPunkData, activeProjectId: null };
+        byProject.forEach(k => { if ((prof[k] || {})[pid]) old[k] = { [pid]: deleteField() }; });
+        if (Object.keys(old).length) await setDoc(profile, old, { merge: true });
         eraseLocal(stamp);
     } else {
         eraseLocal(null);
@@ -2228,6 +2237,18 @@ window.pushWritingChapterToCloud = async function(chapter) {
     }
 };
 
+// Save the positions of a book's chapters, all together. Only the position is
+// written: never the text, title or the time the text was last changed.
+window.pushChapterOrderToCloud = async function(items) {
+    if (_suspended || !currentUser || !items.length) return;
+    const uid = currentUser.uid;
+    for (let i = 0; i < items.length; i += 400) {
+        const batch = writeBatch(db);
+        items.slice(i, i + 400).forEach(c => batch.update(doc(db, 'users', uid, 'writing', c.id), { order: c.order, orderAt: c.orderAt || 0 }));
+        await batch.commit();
+    }
+};
+
 window.deleteWritingChapterFromCloud = async function(chapterId) {
     if (!currentUser) return;
     try {
@@ -2242,7 +2263,7 @@ window.pullWritingFromCloud = async function(projectId) {
         const chapters = snap.docs
             .map(d => ({ ...d.data(), id: d.id }))
             .filter(ch => ch.projectId === projectId)
-            .sort((a, b) => (a.order || 0) - (b.order || 0));
+            .sort((a, b) => (Number.isFinite(a.order) ? a.order : 1e9) - (Number.isFinite(b.order) ? b.order : 1e9));
         return chapters;              // [] = the cloud has no chapters for this project
     } catch (err) { console.error('Writing pull error:', err); return null; }   // null = couldn't read the cloud
 };

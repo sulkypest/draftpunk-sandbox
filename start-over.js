@@ -9,21 +9,35 @@
 //     first, touches only things labelled with this project's id, and leaves
 //     this device's copy until the account's copy has gone. If anything fails
 //     part-way the book stays listed and it can be run again.
-//   • Never offered to writers who can have several projects.
+//   • Never offered to writers who can have several projects. They use ✕ in
+//     PROJECTS, for a project that isn't open: same warning and typed title,
+//     with the backup offered rather than required.
 (function () {
     const $ = id => document.getElementById(id);
-    let target = null, title = '', backupDone = false, busy = false;
+    let target = null, title = '', backupDone = false, busy = false, startingOver = true;
 
     const tidy = s => String(s || '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
     const plural = (n, one) => n.toLocaleString() + ' ' + one + (n === 1 ? '' : 's');
 
     window.openStartOver = function () {
-        const dp = loadDpData();
-        const p = dp.activeProjectId && dp.projects && dp.projects[dp.activeProjectId];
-        if (!p || !(window.dpProjectLimitApplies && window.dpProjectLimitApplies())) return;
+        const id = loadDpData().activeProjectId;
+        if (!(window.dpProjectLimitApplies && window.dpProjectLimitApplies())) return;
         closeProjectSettings();
-        target = dp.activeProjectId;
+        open(id, true);
+    };
+    window.openDeleteProject = function (id) {
+        if (id && id !== loadDpData().activeProjectId) open(id, false);
+    };
+    function open(id, over) {
+        const p = (loadDpData().projects || {})[id];
+        if (!p) return;
+        target = id; startingOver = over;
         title = tidy(p.title) ? p.title : 'UNTITLED';
+        $('soTitle').textContent = over ? 'DELETE THIS BOOK AND START OVER?' : 'DELETE THIS PROJECT?';
+        $('soKeeps').textContent = over ? 'Only your daily streak carries on.' : 'Your other projects and your daily streak aren’t affected.';
+        $('soExport').style.display = over ? '' : 'none';
+        $('soBackup').textContent = over ? '1. DOWNLOAD A BACKUP' : '1. DOWNLOAD A BACKUP (RECOMMENDED)';
+        $('soCancel').textContent = over ? 'KEEP MY BOOK' : 'KEEP THIS PROJECT';
         backupDone = busy = false;
         $('soName').textContent = $('soName2').textContent = title;
         $('soFigures').textContent = plural(p.total || 0, 'word') + ', level ' + window.DPTracker.writerLevel(p.xp || 0)
@@ -33,13 +47,14 @@
         refresh();
         $('startOverOverlay').style.display = 'flex';
         $('soTitle').focus();
-    };
+    }
     window.closeStartOver = function () { if (!busy) $('startOverOverlay').style.display = 'none'; };
 
     function refresh() {
         $('soBackup').disabled = $('soCancel').disabled = busy;
-        $('soConfirm').disabled = busy || !backupDone;
-        $('soGo').disabled = busy || !backupDone || tidy($('soConfirm').value) !== tidy(title);
+        const ready = backupDone || !startingOver;
+        $('soConfirm').disabled = busy || !ready;
+        $('soGo').disabled = busy || !ready || tidy($('soConfirm').value) !== tidy(title);
     }
     window.startOverRefresh = refresh;
 
@@ -54,19 +69,19 @@
         busy = false;
         $('soStatus').textContent = backupDone
             ? 'Backup downloaded. Find it in your downloads and keep it safe before you go on.'
-            : 'A complete backup couldn’t be made, so nothing can be deleted. Check your connection and try again.';
+            : 'A complete backup couldn’t be made' + (startingOver ? ', so nothing can be deleted' : '') + '. Check your connection and try again.';
         refresh();
     };
 
     window.startOverErase = async function () {
         if ($('soGo').disabled) return;
-        if (loadDpData().activeProjectId !== target) { $('soError').textContent = 'A different project is open now, so nothing has been deleted. Close this and try again.'; return; }
+        if ((loadDpData().activeProjectId === target) !== startingOver) { $('soError').textContent = 'A different project is open now, so nothing has been deleted. Close this and try again.'; return; }
         if (!confirm('Last chance.\n\nDelete "' + title + '" from Draft Punk for good?')) return;
         busy = true; refresh();
         $('soError').textContent = 'Deleting… keep this page open.';
         try {
             await window.dpEraseProject(target);
-            location.href = 'index.html?dashboard';        // no project now: the new project form
+            location.href = 'index.html?dashboard';        // after starting over: the new project form
         } catch (e) {
             console.error('Start over failed:', e);
             busy = false; refresh();
