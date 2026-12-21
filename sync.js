@@ -1877,7 +1877,7 @@ window.dpEraseProject = async function(pid) {
     // one-project limit. Everyone else can only delete a project that isn't
     // open, with ✕ in PROJECTS. Nothing is ever removed without being asked.
     const isOpen = ((readLocalData().draftPunkData) || {}).activeProjectId === pid;
-    if (isOpen && !window.dpProjectLimitApplies()) throw new Error('Not available for this account');
+    if (isOpen && !(window.dpProjectLimitApplies && window.dpProjectLimitApplies())) throw new Error('Not available for this account');
     await window.dpSyncBeforeErase();
     const byProject = ['notesData', 'beatNotesData', 'charactersData'];
     const chapterIds = new Set();
@@ -1905,8 +1905,11 @@ window.dpEraseProject = async function(pid) {
         if (localLink) links.add(localLink);
         const list = evidence.find(d => d.id === '_shares');
         for (const id of ((list && list.data().ids) || [])) {
-            const o = await getDoc(doc(db, 'recordOwners', id));
-            if (o.exists() && o.data().projectId === pid) links.add(id);
+            // The rules refuse a look-up when there's no entry (links from before
+            // record codes). Any other failure still stops everything here.
+            let o = null;
+            try { o = await getDoc(doc(db, 'recordOwners', id)); } catch (e) { if (e.code !== 'permission-denied') throw e; }
+            if (o && o.exists() && o.data().projectId === pid) links.add(id);
         }
         priv.filter(d => d.id.startsWith('recovery-')).forEach(d => {
             const items = d.data().items || [], keep = items.filter(i => !mine(i));
@@ -1917,7 +1920,8 @@ window.dpEraseProject = async function(pid) {
 
         // 2. Remove the cloud copies
         for (const id of links) {
-            await removeShareLink(id);
+            // Refused = already gone (e.g. sharing was stopped on another device)
+            try { await removeShareLink(id); } catch (e) { if (e.code !== 'permission-denied') throw e; }
             await setDoc(doc(db, 'users', uid, 'evidence', '_shares'), { ids: arrayRemove(id) }, { merge: true });
         }
         for (const [ref, value] of rewrites) await setDoc(ref, value);
