@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script src="_sandbox/sandbox-seed.js?v=3"></script>
+    <script src="_sandbox/sandbox-seed.js?v=4"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DRAFT PUNK</title>
@@ -244,7 +244,7 @@
                 <p class="lp-body"><a href="faq.html">See all the FAQs</a></p>
             </div>
             <div>
-                <details class="lp-q"><summary>Is it free?</summary><div><p>Yes, Draft Punk is currently free. If paid plans are ever introduced, you’ll be told in the app before anyone is asked to pay.</p></div></details>
+                <details class="lp-q"><summary>Is it free?</summary><div><p>Yes. The full app is free for one project. If there’s demand for additional features, some of them may only be available to premium subscribers.</p></div></details>
                 <details class="lp-q"><summary>Do I need an account?</summary><div><p>No. You can choose <b>Continue without signing in</b> and start writing. Your work is then kept only in that browser on that device, with no backup, so clearing the browser’s data would delete it.</p><p>With an account, a copy is also kept online and your work follows you between devices. If you start without one, sign in later on the same browser and your work comes with you.</p></div></details>
                 <details class="lp-q"><summary>Who owns what I write?</summary><div><p>You do, all of it. Your writing isn’t sold, used for advertising or used to train AI.</p></div></details>
                 <details class="lp-q"><summary>Can anyone else read my work?</summary><div><p>Other users can’t see your chapters, notes, beats or characters. The exception is a chapter you choose to share, which the friend or group you share it with can read until you stop sharing it.</p></div></details>
@@ -475,6 +475,15 @@
         </div>
     </div>
 
+    <div id="projectLimitOverlay" class="overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="projectLimitTitle">
+        <div class="congrats-box" style="max-width:400px;width:90%;">
+            <h2 id="projectLimitTitle" style="color:var(--neon);margin-bottom:16px;">MORE PROJECTS: COMING SOON</h2>
+            <p style="font-size:1rem;line-height:1.6;margin:0 0 20px;">Draft Punk is free for one project, with everything the app does. Adding more projects isn’t available yet.</p>
+            <button id="projectLimitOk" onclick="closeProjectLimit()" style="width:100%;">BACK TO MY PROJECT</button>
+            <button id="projectLimitSignIn" class="btn-secondary" onclick="closeProjectLimit(); dpOpenSignIn()" style="width:100%;margin-top:8px;">ALREADY HAVE AN ACCOUNT? SIGN IN</button>
+        </div>
+    </div>
+
     <div id="bossZoomOverlay" class="overlay" onclick="closeBossZoom()">
         <div class="congrats-circle">
             <div style="font-size:0.75rem;letter-spacing:3px;color:var(--text-dim);margin-bottom:6px;">BOSS INTEL</div>
@@ -529,10 +538,10 @@
     <script src="chapter-store.js?v=20261208a"></script>
     <script src="backup.js?v=20261208a"></script>
     <script src="fx.js?v=20261123l"></script>
-    <script src="script.js?v=20261127a"></script>
+    <script src="script.js?v=20261221b"></script>
     <script src="data-merge.js?v=20261123l"></script>
     <script src="tips.js?v=20261127a"></script>
-    <script type="module" src="sync.js?v=20261210a"></script>
+    <script type="module" src="sync.js?v=20261221b"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js');
