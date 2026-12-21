@@ -14,6 +14,9 @@
 
     // localStorage dpSandboxNewAccount = '1' pretends this account was just created
     // (after the age step went live), to test the new-account path.
+    // Any page with ?newwriter=1 pretends the account was just created; ?newwriter=0 goes back
+    const nw = new URLSearchParams(location.search).get('newwriter');
+    if (nw === '1' || nw === '0') store('dpSandboxNewAccount', nw);
     const ME = { uid: 'sandbox-me', displayName: 'Sandbox Writer', photoURL: '',
         metadata: { creationTime: localStorage.getItem('dpSandboxNewAccount') === '1' ? 'Fri, 25 Dec 2026 10:00:00 GMT' : 'Mon, 01 Jan 2024 10:00:00 GMT' },
         getIdToken: async () => 'sandbox-token',
