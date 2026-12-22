@@ -8,7 +8,7 @@
 (function () {
     const DB_KEY = 'dpSandboxDB';
     const SEED_KEY = 'dpSandboxSeeded';
-    const SEED_VERSION = '6';
+    const SEED_VERSION = '7';
     const rawSet = Storage.prototype.setItem;
     const store = (k, v) => rawSet.call(localStorage, k, v);
 
@@ -161,6 +161,17 @@
         addShare('sbx-u2', 'test_ben', 'sbx-bp', 'Test Group Story', 'sbx-b1', 'Test group chapter', 0, 1, { group: true });
         addShare('sbx-u6', 'test_fay', 'sbx-fp', 'Test Non-friend Story', 'sbx-f1', 'Test chapter from a non-friend', 0, 2, { group: true });
         db['users/' + ME.uid + '/private/shareSeen'] = shareSeen;
+        // Reactions: to one of my messages, in the group, and to chapters I've shared
+        const react = (from, ownerId, reaction, mins, more) => ({ from, ownerId, reaction, createdAt: now - mins * 60000, ...more });
+        db['reactions/m_sbx-m2_sbx-u1'] = react('sbx-u1', ME.uid, 'lol', 270, { kind: 'message', targetId: 'sbx-m2' });
+        [['sbx-u1', 'like', 90], ['sbx-u2', 'lol', 80], ['sbx-u3', 'lol', 70]].forEach(([u, r, m]) => { db['groups/sbx-g1/reactions/sbx-gm2_' + u] = react(u, ME.uid, r, m, { messageId: 'sbx-gm2' }); });
+        db['groups/sbx-g1/reactions/sbx-gm0_sbx-u2'] = react('sbx-u2', 'sbx-u1', 'fire', 500, { messageId: 'sbx-gm0' });
+        [['sbx-c1', 'Test chapter 1 (short)', [['sbx-u1', 'love', 200], ['sbx-u2', 'love', 190], ['sbx-u3', 'gasp', 60]]], ['sbx-c3', 'Test chapter 3 (medium)', [['sbx-u3', 'sob', 1500]]]].forEach(([cid, title, given]) => {
+            const c = chapters.find(x => x.id === cid), sid = ME.uid + '_' + cid + '_group_sbx-g1';
+            db['shares/' + sid] = { ownerId: ME.uid, ownerUsername: 'sandbox_me', projectId: 'sbx-p1', projectTitle: 'Sandbox Test Project', chapterId: cid, chapterTitle: title, chapterOrder: c.order, content: c.content, wordCount: c.wordCount,
+                sharedWith: members.filter(u => u !== ME.uid), sharedWithUsernames: members.filter(u => u !== ME.uid).map(u => memberNames[u]), groupId: 'sbx-g1', groupName: 'Test Group', updatedAt: now - 2 * day };
+            given.forEach(([u, r, m]) => { db['reactions/c_' + ME.uid + '_' + cid + '_' + u] = react(u, ME.uid, r, m, { kind: 'chapter', targetId: sid, chapterId: cid }); });
+        });
         // Some chapters already opened, to show the READ marker
         db['users/' + ME.uid + '/private/shareReadAt'] = { 'sbx-u3|sbx-c0': now - 3 * day, 'sbx-u3|sbx-c1': now - 2 * day, 'sbx-u3|sbx-c2': now - 5 * 3600000, 'sbx-u3|sbx-c7': now - 9 * day };
         save(db);
