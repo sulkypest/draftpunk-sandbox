@@ -497,6 +497,8 @@ async function loadReactions() {
     renderMyChapterReactions();
     renderShareReact();
 }
+// A notification tapped while this page is already open only changes the address
+window.addEventListener('hashchange', () => { if (location.hash === '#reactions') loadReactions(); });
 function renderShareReact(message) {
     const bar = document.getElementById('swmReact'), share = _swmFeedbackShare;
     if (!bar) return;
@@ -546,6 +548,12 @@ function renderMyChapterReactions() {
         <div class="rx-chapter-name">${esc(c.title)} <span class="swm-meta">${esc(c.project)} · ${swmAgo(c.at)}</span></div>
         <div class="rx-who">${DPReactions.who(c.list, nameOf)}</div>
     </div>`).join('');
+    // Arriving from a notification: bring this section into view, once. Other
+    // sections above it load at their own pace, so wait for them to settle.
+    if (list.length && location.hash === '#reactions') {
+        history.replaceState(null, '', location.pathname + location.search);
+        setTimeout(() => section.scrollIntoView({ block: 'start' }), 800);
+    }
 }
 
 // ── Feedback on a shared chapter → the writer's message inbox ────────────────
