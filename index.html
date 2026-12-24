@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script src="_sandbox/sandbox-seed.js?v=20261222r"></script>
+    <script src="_sandbox/sandbox-seed.js?v=20261224s"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DRAFT PUNK</title>
     <link rel="icon" href="DRAFTPUNK.png" type="image/png">
-    <link rel="stylesheet" href="style.css?v=20261222r">
-    <link rel="stylesheet" href="comp-preview.css?v=8">
-    <link rel="stylesheet" href="landing.css?v=20261221a">
+    <link rel="stylesheet" href="style.css?v=20261224s">
+    <link rel="stylesheet" href="comp-preview.css?v=20261224s">
+    <link rel="stylesheet" href="landing.css?v=20261224s">
     <script>
     // Decide the first screen before anything is drawn, using the same test
     // script.js applies after load: a signed-out visitor with no work in this
@@ -29,7 +29,7 @@
         } catch (e) { /* storage unavailable: fall back to the normal flow */ }
     })();
     </script>
-    <script src="sentry.js?v=20261123l"></script>
+    <script src="sentry.js?v=20261224s"></script>
     <link rel="manifest" href="manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -373,7 +373,7 @@
                 <button onclick="dpOpenSignIn()" style="width:100%;background:var(--neon);color:#000;font-weight:900;letter-spacing:2px;">⊕ SIGN IN TO SYNC</button>
             </div>
 
-            <section class="buddy-container" aria-label="Buddies">
+            <section class="buddy-container" id="buddies" aria-label="Buddies">
                 <div class="bd-head">
                     <span>BUDDIES</span>
                     <span class="bd-count"><b id="buddyCountDisplay">0</b> / <span id="buddyTotal">101</span></span>
@@ -539,33 +539,26 @@
         </div>
     </div>
 
-    <div id="buddyOverlay" class="overlay" onclick="closeBuddyOverlay()">
-        <div class="congrats-circle poster poster-green">
-            <h2 class="poster-head">NEW BUDDY!</h2>
-            <img id="newBuddySprite" src="" style="width:130px;height:130px;display:block;margin:8px auto;image-rendering:pixelated;filter:drop-shadow(0 0 15px var(--neon));">
-            <div style="font-size:0.75rem;color:var(--text-dim);margin-top:10px;letter-spacing:1px;">TAP TO CONTINUE</div>
-        </div>
-    </div>
-
     <div id="toastContainer"></div>
 
-    <script src="theme.js?v=20261123l"></script>
-    <script src="sounds.js?v=20261123l"></script>
-    <script src="sidebar.js?v=20261124a"></script>
-    <script src="period-notice.js?v=20261123l"></script>
-    <script src="streak.js?v=20261123l"></script>
-    <script src="streak-ui.js?v=20261123l"></script>
-    <script src="data.js?v=20261123l"></script>
-    <script src="buddy-data.js?v=20261127a"></script>
-    <script src="tracker.js?v=20261127a"></script>
-    <script src="chapter-store.js?v=20261221i"></script>
-    <script src="backup.js?v=20261221h"></script>
-    <script src="fx.js?v=20261123l"></script>
-    <script src="script.js?v=20261221k"></script>
-    <script src="start-over.js?v=20261221h"></script>
-    <script src="data-merge.js?v=20261123l"></script>
-    <script src="tips.js?v=20261127a"></script>
-    <script type="module" src="sync.js?v=20261222r"></script>
+    <script src="theme.js?v=20261224s"></script>
+    <script src="sounds.js?v=20261224s"></script>
+    <script src="sidebar.js?v=20261224s"></script>
+    <script src="period-notice.js?v=20261224s"></script>
+    <script src="streak.js?v=20261224s"></script>
+    <script src="streak-ui.js?v=20261224s"></script>
+    <script src="data.js?v=20261224s"></script>
+    <script src="buddy-data.js?v=20261224s"></script>
+    <script src="buddy-reveal.js?v=20261224s"></script>
+    <script src="tracker.js?v=20261224s"></script>
+    <script src="chapter-store.js?v=20261224s"></script>
+    <script src="backup.js?v=20261224s"></script>
+    <script src="fx.js?v=20261224s"></script>
+    <script src="script.js?v=20261224s"></script>
+    <script src="start-over.js?v=20261224s"></script>
+    <script src="data-merge.js?v=20261224s"></script>
+    <script src="tips.js?v=20261224s"></script>
+    <script type="module" src="sync.js?v=20261224s"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js');
